@@ -83,7 +83,11 @@ final class SettingsStore {
         }
 
         let storedInterval = UserDefaults.standard.double(forKey: Keys.refreshInterval)
-        self.refreshInterval = storedInterval > 0 ? storedInterval : 2.0
+        if storedInterval.isFinite && storedInterval >= 0.5 {
+            self.refreshInterval = min(30.0, storedInterval)
+        } else {
+            self.refreshInterval = 2.0
+        }
         self.launchAtLogin = FileManager.default.fileExists(atPath: Self.launchAgentURL.path)
 
         if let rawLang = UserDefaults.standard.string(forKey: Keys.language),
@@ -141,28 +145,41 @@ final class SettingsStore {
 
     private static func setLaunchAtLogin(enabled: Bool) {
         let url = launchAgentURL
+        let fm = FileManager.default
         if enabled {
-            let appExecutable = "/Applications/StatusViewer.app/Contents/MacOS/StatusViewer"
-            let execPath = FileManager.default.fileExists(atPath: appExecutable)
-                ? appExecutable
-                : (Bundle.main.executablePath ?? appExecutable)
+            let defaultExecutable = URL(fileURLWithPath: "/Applications/StatusViewer.app/Contents/MacOS/StatusViewer")
+            let candidateURL: URL
+            if fm.isExecutableFile(atPath: defaultExecutable.path) {
+                candidateURL = defaultExecutable
+            } else if let bundleExec = Bundle.main.executableURL, fm.isExecutableFile(atPath: bundleExec.path) {
+                candidateURL = bundleExec
+            } else {
+                return
+            }
+
+            let resolvedURL = candidateURL.resolvingSymlinksInPath()
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: resolvedURL.path, isDirectory: &isDir), !isDir.boolValue else {
+                return
+            }
 
             let plist: [String: Any] = [
                 "Label": "local.status-viewer.app",
-                "ProgramArguments": [execPath],
+                "ProgramArguments": [resolvedURL.path],
                 "RunAtLoad": true,
                 "KeepAlive": false,
                 "ProcessType": "Interactive"
             ]
-            try? FileManager.default.createDirectory(
+            try? fm.createDirectory(
                 at: url.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
             if let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) {
                 try? data.write(to: url, options: .atomic)
+                try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             }
         } else {
-            try? FileManager.default.removeItem(at: url)
+            try? fm.removeItem(at: url)
         }
     }
 

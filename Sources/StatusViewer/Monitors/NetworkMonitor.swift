@@ -46,18 +46,20 @@ final class NetworkMonitor {
                             let data = dataPtr.assumingMemoryBound(to: if_data.self).pointee
                             totalIn &+= UInt64(data.ifi_ibytes)
                             totalOut &+= UInt64(data.ifi_obytes)
-                        } else if family == UInt8(AF_INET) {
+                        } else if family == UInt8(AF_INET),
+                                  Int(addr.pointee.sa_len) >= MemoryLayout<sockaddr_in>.size {
                             var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                             let res = getnameinfo(
                                 addr,
                                 socklen_t(addr.pointee.sa_len),
                                 &hostname,
-                                socklen_t(hostname.count),
+                                socklen_t(hostname.count - 1),
                                 nil,
                                 0,
                                 NI_NUMERICHOST
                             )
                             if res == 0 {
+                                hostname[hostname.count - 1] = 0
                                 let ip = hostname.withUnsafeBufferPointer { buf in
                                     String(cString: buf.baseAddress!)
                                 }

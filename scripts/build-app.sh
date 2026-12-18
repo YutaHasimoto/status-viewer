@@ -73,6 +73,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </plist>
 EOF
 
+echo "Signing $APP_BUNDLE (ad-hoc + hardened runtime)..."
+codesign --force --deep --options runtime --sign - "$APP_BUNDLE"
+
 echo "Done! App bundle created at:"
 echo "  $APP_BUNDLE"
 echo ""

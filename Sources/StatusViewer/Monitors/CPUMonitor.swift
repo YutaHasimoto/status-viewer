@@ -29,6 +29,9 @@ final class CPUMonitor {
         }
 
         let coreCount = Int(numCPUs)
+        guard coreCount > 0, Int(numCPUInfo) >= coreCount * Int(CPU_STATE_MAX) else {
+            return CPUMetrics(history: history)
+        }
         var currentTicks: [(user: UInt32, system: UInt32, idle: UInt32, nice: UInt32)] = []
         currentTicks.reserveCapacity(coreCount)
 

@@ -76,24 +76,32 @@ private final class ReadOnlySMC {
 
     func readFans() -> [FanReading] {
         guard isOpen else { return [] }
-        guard let fanCountDouble = readNumericKey("FNum") else { return [] }
+        guard let fanCountDouble = readNumericKey("FNum"),
+              fanCountDouble.isFinite,
+              fanCountDouble >= 1,
+              fanCountDouble <= 8 else { return [] }
         let count = Int(fanCountDouble)
-        guard count > 0, count <= 8 else { return [] }
 
         var fans: [FanReading] = []
         for idx in 0..<count {
-            let actual = readNumericKey("F\(idx)Ac") ?? 0
-            let minRPM = readNumericKey("F\(idx)Mn") ?? 0
-            let maxRPM = readNumericKey("F\(idx)Mx") ?? 6000
+            let actual = safeRPM(readNumericKey("F\(idx)Ac") ?? 0)
+            let minRPM = safeRPM(readNumericKey("F\(idx)Mn") ?? 0)
+            let maxRPM = safeRPM(readNumericKey("F\(idx)Mx") ?? 6000)
             fans.append(FanReading(
                 id: idx,
                 name: count == 1 ? "ファン" : "ファン \(idx + 1)",
-                currentRPM: Int(actual.rounded()),
-                minRPM: Int(minRPM.rounded()),
-                maxRPM: Int(maxRPM.rounded())
+                currentRPM: actual,
+                minRPM: minRPM,
+                maxRPM: maxRPM
             ))
         }
         return fans
+    }
+
+    private func safeRPM(_ value: Double) -> Int {
+        guard value.isFinite else { return 0 }
+        let clamped = min(max(value, 0), 20_000)
+        return Int(clamped.rounded())
     }
 
     private func fourCC(_ s: String) -> UInt32 {
@@ -124,6 +132,7 @@ private final class ReadOnlySMC {
 
         switch dataType {
         case fourCC("ui8 "):
+            guard !rawBytes.isEmpty else { return nil }
             return Double(rawBytes[0])
         case fourCC("ui16"):
             guard rawBytes.count >= 2 else { return nil }
@@ -140,23 +149,25 @@ private final class ReadOnlySMC {
                     memcpy(dst.baseAddress!, src.baseAddress!, 4)
                 }
             }
-            return Double(Float(bitPattern: bits))
+            let decoded = Double(Float(bitPattern: bits))
+            return decoded.isFinite ? decoded : nil
         default:
             return nil
         }
     }
 
     private func callSMC(_ input: inout SMCKeyData, _ output: inout SMCKeyData) -> Bool {
-        var outSize = MemoryLayout<SMCKeyData>.size
+        let expectedSize = MemoryLayout<SMCKeyData>.size
+        var outSize = expectedSize
         let kr = IOConnectCallStructMethod(
             connection,
             2, // kSMCHandleYPCEvent
             &input,
-            MemoryLayout<SMCKeyData>.size,
+            expectedSize,
             &output,
             &outSize
         )
-        return kr == KERN_SUCCESS && output.result == 0
+        return kr == KERN_SUCCESS && outSize == expectedSize && output.result == 0
     }
 }
 
@@ -178,10 +189,9 @@ private final class HIDTemperatureReader {
     private var getFloatValue: GetFloatValueFn?
 
     init() {
-        guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY) else {
+        guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY | RTLD_LOCAL) else {
             return
         }
-        handle = h
 
         guard let pCreate = dlsym(h, "IOHIDEventSystemClientCreate"),
               let pSetMatching = dlsym(h, "IOHIDEventSystemClientSetMatching"),
@@ -189,17 +199,19 @@ private final class HIDTemperatureReader {
               let pCopyProperty = dlsym(h, "IOHIDServiceClientCopyProperty"),
               let pCopyEvent = dlsym(h, "IOHIDServiceClientCopyEvent"),
               let pGetFloat = dlsym(h, "IOHIDEventGetFloatValue") else {
+            dlclose(h)
             return
         }
 
         let createFn = unsafeBitCast(pCreate, to: CreateClientFn.self)
         let setMatchingFn = unsafeBitCast(pSetMatching, to: SetMatchingFn.self)
-        copyServices = unsafeBitCast(pCopyServices, to: CopyServicesFn.self)
-        copyProperty = unsafeBitCast(pCopyProperty, to: CopyPropertyFn.self)
-        copyEvent = unsafeBitCast(pCopyEvent, to: CopyEventFn.self)
-        getFloatValue = unsafeBitCast(pGetFloat, to: GetFloatValueFn.self)
+        let copyServicesFn = unsafeBitCast(pCopyServices, to: CopyServicesFn.self)
+        let copyPropertyFn = unsafeBitCast(pCopyProperty, to: CopyPropertyFn.self)
+        let copyEventFn = unsafeBitCast(pCopyEvent, to: CopyEventFn.self)
+        let getFloatFn = unsafeBitCast(pGetFloat, to: GetFloatValueFn.self)
 
         guard let c = createFn(kCFAllocatorDefault)?.takeRetainedValue() else {
+            dlclose(h)
             return
         }
         let matching: CFDictionary = [
@@ -207,6 +219,12 @@ private final class HIDTemperatureReader {
             "PrimaryUsage": 5
         ] as CFDictionary
         setMatchingFn(c, matching)
+
+        handle = h
+        copyServices = copyServicesFn
+        copyProperty = copyPropertyFn
+        copyEvent = copyEventFn
+        getFloatValue = getFloatFn
         client = c
     }
 

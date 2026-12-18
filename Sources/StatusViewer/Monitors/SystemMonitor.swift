@@ -38,9 +38,11 @@ final class SystemMonitor {
 
     private static func readSysctlString(_ key: String) -> String? {
         var size: size_t = 0
-        guard sysctlbyname(key, nil, &size, nil, 0) == 0, size > 0 else { return nil }
-        var buf = [CChar](repeating: 0, count: size)
-        guard sysctlbyname(key, &buf, &size, nil, 0) == 0 else { return nil }
+        guard sysctlbyname(key, nil, &size, nil, 0) == 0, size > 0, size < 4096 else { return nil }
+        var buf = [CChar](repeating: 0, count: size + 1)
+        var readSize = size
+        guard sysctlbyname(key, &buf, &readSize, nil, 0) == 0 else { return nil }
+        buf[min(readSize, buf.count - 1)] = 0
         return buf.withUnsafeBufferPointer { ptr in
             String(cString: ptr.baseAddress!)
         }

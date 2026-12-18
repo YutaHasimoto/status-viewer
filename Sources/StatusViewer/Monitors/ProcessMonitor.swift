@@ -23,7 +23,7 @@ final class ProcessMonitor {
         let filledBytes = proc_listpids(UInt32(PROC_ALL_PIDS), 0, &pids, Int32(pidCount * MemoryLayout<pid_t>.size))
         guard filledBytes > 0 else { return ProcessMetrics() }
 
-        let actualCount = Int(filledBytes) / MemoryLayout<pid_t>.size
+        let actualCount = min(pids.count, Int(filledBytes) / MemoryLayout<pid_t>.size)
         let now = CFAbsoluteTimeGetCurrent()
         let elapsedNs: Double? = previousTimestamp.map { max(0.05, now - $0) * 1_000_000_000.0 }
 
@@ -54,9 +54,11 @@ final class ProcessMonitor {
                 cpuPct = (deltaNs / elapsedNs) * 100.0
             }
 
-            let nameLen = proc_name(pid, &nameBuf, UInt32(nameBuf.count))
+            let nameLen = proc_name(pid, &nameBuf, UInt32(nameBuf.count - 1))
             let name: String
             if nameLen > 0 {
+                let safeLen = min(Int(nameLen), nameBuf.count - 1)
+                nameBuf[safeLen] = 0
                 name = nameBuf.withUnsafeBufferPointer { buf in
                     String(cString: buf.baseAddress!)
                 }
