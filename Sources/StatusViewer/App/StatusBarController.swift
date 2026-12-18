@@ -1,20 +1,12 @@
 import AppKit
 import SwiftUI
 
-private final class ClickThroughHostingView<Content: View>: NSHostingView<Content> {
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        return nil
-    }
-}
-
 @MainActor
 final class StatusBarController: NSObject {
     private let statusItem: NSStatusItem
     private let popover: NSPopover
     private let engine: MetricsEngine
     private let settings: SettingsStore
-    private var labelHostingView: ClickThroughHostingView<MenuBarLabelView>?
-    private var layoutTimer: Timer?
 
     init(engine: MetricsEngine, settings: SettingsStore) {
         self.engine = engine
@@ -26,7 +18,11 @@ final class StatusBarController: NSObject {
 
         setupPopover()
         setupStatusItem()
-        startLayoutSync()
+
+        engine.onMetricsUpdated = { [weak self] in
+            self?.renderStatusItemImage()
+        }
+        renderStatusItemImage()
     }
 
     private func setupPopover() {
@@ -47,49 +43,37 @@ final class StatusBarController: NSObject {
     private func setupStatusItem() {
         guard let button = statusItem.button else { return }
         button.title = ""
+        button.imagePosition = .imageOnly
         button.target = self
         button.action = #selector(togglePopover(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
 
-        let hosting = ClickThroughHostingView(
-            rootView: MenuBarLabelView(engine: engine, settings: settings)
+    func renderStatusItemImage() {
+        guard let button = statusItem.button else { return }
+
+        let content = MenuBarLabelView(engine: engine, settings: settings)
+            .foregroundStyle(.black)
+            .environment(\.colorScheme, .light)
+
+        let scale = max(2.0, NSScreen.main?.backingScaleFactor ?? 2.0)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = scale
+
+        guard let cgImage = renderer.cgImage else { return }
+        let logicalSize = NSSize(
+            width: CGFloat(cgImage.width) / scale,
+            height: CGFloat(cgImage.height) / scale
         )
-        hosting.translatesAutoresizingMaskIntoConstraints = true
-        button.addSubview(hosting)
-        self.labelHostingView = hosting
-        updateStatusItemWidth()
-    }
-
-    private func startLayoutSync() {
-        layoutTimer?.invalidate()
-        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.updateStatusItemWidth()
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        layoutTimer = t
-    }
-
-    func updateStatusItemWidth() {
-        guard let button = statusItem.button, let hosting = labelHostingView else { return }
-        hosting.layoutSubtreeIfNeeded()
-        let fitting = hosting.fittingSize
-        let width = max(26, ceil(fitting.width) + 4)
-        let height = button.bounds.height > 0 ? button.bounds.height : 24
-        let yOffset = (height - fitting.height) / 2.0
-        hosting.frame = NSRect(x: 2, y: yOffset, width: width - 4, height: fitting.height)
-        if abs(statusItem.length - width) > 0.5 {
-            statusItem.length = width
-        }
+        let image = NSImage(cgImage: cgImage, size: logicalSize)
+        image.isTemplate = true
+        button.image = image
     }
 
     private func handleSettingsChanged() {
         engine.reschedule(interval: settings.refreshInterval)
         engine.sampleAll(forceAll: true)
-        DispatchQueue.main.async { [weak self] in
-            self?.updateStatusItemWidth()
-        }
+        renderStatusItemImage()
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {

@@ -30,6 +30,7 @@ final class MetricsEngine {
     private var tickCount: Int = 0
     private var currentInterval: Double = 2.0
     private weak var settings: SettingsStore?
+    var onMetricsUpdated: (() -> Void)?
 
     func start(settings: SettingsStore) {
         self.settings = settings
@@ -100,5 +101,7 @@ final class MetricsEngine {
                 bluetooth = bluetoothMonitor.sample()
             }
         }
+
+        onMetricsUpdated?()
     }
 }

@@ -35,7 +35,7 @@ struct MenuBarLabelView: View {
                     HStack(spacing: 2) {
                         Text("↑")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.primary.opacity(0.85))
+                            .opacity(0.85)
                             .frame(width: 9, alignment: .center)
                         Text(ByteFormat.menuBarRate(engine.network.uploadBytesPerSec))
                             .font(.system(size: 11.5, weight: .medium))
@@ -46,7 +46,7 @@ struct MenuBarLabelView: View {
                     HStack(spacing: 2) {
                         Text("↓")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.primary.opacity(0.85))
+                            .opacity(0.85)
                             .frame(width: 9, alignment: .center)
                         Text(ByteFormat.menuBarRate(engine.network.downloadBytesPerSec))
                             .font(.system(size: 11.5, weight: .medium))
@@ -59,7 +59,7 @@ struct MenuBarLabelView: View {
                 VStack(alignment: .leading, spacing: -4) {
                     Text(info.topLabel)
                         .font(.system(size: 9, weight: .regular))
-                        .foregroundStyle(.primary.opacity(0.9))
+                        .opacity(0.88)
                         .lineLimit(1)
                     HStack(alignment: .firstTextBaseline, spacing: 0.5) {
                         Text(info.stackedValue)
@@ -69,7 +69,7 @@ struct MenuBarLabelView: View {
                         if let unit = info.stackedUnit {
                             Text(unit)
                                 .font(.system(size: 9.5, weight: .medium))
-                                .foregroundStyle(.primary.opacity(0.85))
+                                .opacity(0.85)
                                 .lineLimit(1)
                         }
                     }
@@ -82,7 +82,7 @@ struct MenuBarLabelView: View {
                 if !info.prefix.isEmpty {
                     Text(info.prefix)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .opacity(0.75)
                 }
                 Text(info.value)
                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
