@@ -230,7 +230,10 @@ struct BatteryMetrics: Sendable {
     var healthPercent: Double? = nil
     var cycleCount: Int? = nil
     var temperatureCelsius: Double? = nil
-    var powerWatts: Double? = nil
+    var inputPowerWatts: Double? = nil
+    var systemLoadWatts: Double? = nil
+    var outputPowerWatts: Double? = nil
+    var chargingPowerWatts: Double? = nil
     var adapterWatts: Int? = nil
 }
 

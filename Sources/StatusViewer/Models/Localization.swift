@@ -477,6 +477,11 @@ struct L10n: Sendable {
           es: "Conectado", fr: "Branché", de: "Angeschlossen", pt: "Conectado", it: "Collegato")
     }
 
+    var batteryACDraining: String {
+        t(ja: "AC 接続・放電中", en: "Plugged In (Draining)", zhHans: "已接电源・放电中", zhHant: "已接電源・放電中", ko: "전원 연결・방전 중",
+          es: "Conectado (descargando)", fr: "Branché (décharge)", de: "Netzteil (Entlädt)", pt: "Conectado (descarregando)", it: "Collegato (in scarica)")
+    }
+
     var batteryOnBattery: String {
         t(ja: "バッテリー", en: "On Battery", zhHans: "使用电池", zhHant: "使用電池", ko: "배터리 사용",
           es: "Con batería", fr: "Sur batterie", de: "Akkubetrieb", pt: "Na bateria", it: "A batteria")
@@ -506,9 +511,24 @@ struct L10n: Sendable {
         }
     }
 
-    var batteryPower: String {
-        t(ja: "現在電力", en: "Current Power", zhHans: "当前功率", zhHant: "目前功率", ko: "현재 전력",
-          es: "Potencia actual", fr: "Puissance actuelle", de: "Aktuelle Leistung", pt: "Potência atual", it: "Potenza attuale")
+    var batteryInputPower: String {
+        t(ja: "入力電力", en: "Input Power", zhHans: "输入功率", zhHant: "輸入功率", ko: "입력 전력",
+          es: "Potencia de entrada", fr: "Puissance d'entrée", de: "Eingangsleistung", pt: "Potência de entrada", it: "Potenza in ingresso")
+    }
+
+    var batterySystemLoad: String {
+        t(ja: "消費電力", en: "System Power", zhHans: "系统功耗", zhHant: "系統功耗", ko: "소비 전력",
+          es: "Consumo del sistema", fr: "Consommation", de: "Leistungsaufnahme", pt: "Consumo do sistema", it: "Consumo di sistema")
+    }
+
+    var batteryOutputPower: String {
+        t(ja: "出力電力", en: "Output Power", zhHans: "输出功率", zhHant: "輸出功率", ko: "출력 전력",
+          es: "Potencia de salida", fr: "Puissance de sortie", de: "Ausgangsleistung", pt: "Potência de saída", it: "Potenza in uscita")
+    }
+
+    var batteryChargingPower: String {
+        t(ja: "充電電力", en: "Charging Power", zhHans: "充电功率", zhHant: "充電功率", ko: "충전 전력",
+          es: "Potencia de carga", fr: "Puissance de charge", de: "Ladeleistung", pt: "Potência de carga", it: "Potenza di carica")
     }
 
     var batteryAdapter: String {

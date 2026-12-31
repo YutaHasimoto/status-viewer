@@ -3,6 +3,8 @@ import IOKit
 import IOKit.ps
 
 final class BatteryMonitor {
+    private let smc = ReadOnlySMC()
+
     func sample() -> BatteryMetrics {
         var metrics = sampleFromSmartBattery()
         if !metrics.isPresent {
@@ -49,14 +51,80 @@ final class BatteryMonitor {
             tempC = rawTemp / 100.0
         }
 
-        var powerWatts: Double?
+        // Power telemetry from AppleSmartBattery (milliwatts) + real-time AppleSMC (watts)
+        let telemetry = props["PowerTelemetryData"] as? [String: Any]
+        let telemetryInputW: Double? = (telemetry?["SystemPowerIn"] as? NSNumber).map { max(0, $0.doubleValue / 1000.0) }
+        let telemetryLoadW: Double? = (telemetry?["SystemLoad"] as? NSNumber).map { max(0, $0.doubleValue / 1000.0) }
+        let telemetryBatW: Double? = (telemetry?["BatteryPower"] as? NSNumber).map { Double($0.int64Value) / 1000.0 }
+
+        var fallbackBatW: Double?
         if let voltageMV = (props["Voltage"] as? NSNumber)?.doubleValue,
            let amperageMA = (props["InstantAmperage"] as? NSNumber)?.int64Value {
-            // InstantAmperage is signed 64-bit mA (negative while discharging)
             let watts = (voltageMV / 1000.0) * (Double(amperageMA) / 1000.0)
             if watts.isFinite {
-                powerWatts = watts
+                fallbackBatW = watts
             }
+        }
+
+        let smcPower = smc.readPower()
+
+        // 1. Input power (adapter / USB-C / MagSafe DC-in)
+        let inputWatts: Double?
+        if let smcIn = smcPower.dcInWatts {
+            inputWatts = max(0, smcIn)
+        } else if let telIn = telemetryInputW {
+            inputWatts = telIn
+        } else if !externalConnected {
+            inputWatts = 0.0
+        } else {
+            inputWatts = nil
+        }
+
+        // 2. System load (total Mac consumption)
+        let systemLoadWatts: Double?
+        if let smcLoad = smcPower.systemTotalWatts {
+            systemLoadWatts = max(0, smcLoad)
+        } else if let telLoad = telemetryLoadW {
+            systemLoadWatts = telLoad
+        } else if let inW = inputWatts, let batW = (telemetryBatW ?? fallbackBatW) {
+            systemLoadWatts = max(0, inW - batW)
+        } else {
+            systemLoadWatts = nil
+        }
+
+        // 3. Battery output (discharge) & charging power
+        // Signed battery net power: positive = charging, negative = discharging (outputting from battery)
+        let signedBatW = telemetryBatW ?? fallbackBatW
+        let outputWatts: Double?
+        let chargingWatts: Double?
+
+        if let inW = inputWatts, let loadW = systemLoadWatts {
+            let netDiff = inW - loadW // > 0 means excess input (charging), < 0 means battery supplying deficit (output)
+            if netDiff < -0.2 {
+                outputWatts = abs(netDiff)
+                chargingWatts = nil
+            } else if netDiff > 0.2 {
+                outputWatts = 0.0
+                chargingWatts = netDiff
+            } else if let sb = signedBatW, sb < -0.2 {
+                outputWatts = abs(sb)
+                chargingWatts = nil
+            } else if let sb = signedBatW, sb > 0.2 {
+                outputWatts = 0.0
+                chargingWatts = sb
+            } else {
+                outputWatts = 0.0
+                chargingWatts = nil
+            }
+        } else if let sb = signedBatW {
+            outputWatts = sb < 0 ? abs(sb) : 0.0
+            chargingWatts = sb > 0.2 ? sb : nil
+        } else if let railW = smcPower.batteryRailWatts {
+            outputWatts = max(0, railW)
+            chargingWatts = nil
+        } else {
+            outputWatts = nil
+            chargingWatts = nil
         }
 
         var adapterWatts: Int?
@@ -75,7 +143,10 @@ final class BatteryMonitor {
             healthPercent: healthPercent,
             cycleCount: cycleCount,
             temperatureCelsius: tempC,
-            powerWatts: powerWatts,
+            inputPowerWatts: inputWatts,
+            systemLoadWatts: systemLoadWatts,
+            outputPowerWatts: outputWatts,
+            chargingPowerWatts: chargingWatts,
             adapterWatts: adapterWatts
         )
     }

@@ -300,17 +300,29 @@ struct DashboardView: View {
 
     private var batteryCard: some View {
         let bat = engine.battery
+        let isDrainingOnAC = bat.isPluggedIn && (bat.outputPowerWatts ?? 0) > 1.0
         let header: String = {
             guard bat.isPresent else { return l10n.acPower }
-            let state = bat.isCharged ? l10n.batteryCharged : (bat.isCharging ? l10n.batteryCharging : (bat.isPluggedIn ? l10n.batteryACConnected : l10n.batteryOnBattery))
+            let state: String
+            if bat.isCharged {
+                state = l10n.batteryCharged
+            } else if isDrainingOnAC {
+                state = l10n.batteryACDraining
+            } else if bat.isCharging {
+                state = l10n.batteryCharging
+            } else if bat.isPluggedIn {
+                state = l10n.batteryACConnected
+            } else {
+                state = l10n.batteryOnBattery
+            }
             return "\(bat.percentage)% (\(state))"
         }()
 
         return MetricCardView(
             title: l10n.moduleName(.battery),
-            symbol: bat.isCharging ? "battery.100percent.bolt" : "battery.75percent",
+            symbol: (bat.isCharging && !isDrainingOnAC) ? "battery.100percent.bolt" : "battery.75percent",
             primaryValue: header,
-            accentColor: .green
+            accentColor: isDrainingOnAC ? .orange : .green
         ) {
             if bat.isPresent {
                 UsageBarView(
@@ -327,8 +339,32 @@ struct DashboardView: View {
                 if let cycles = bat.cycleCount {
                     KeyValueRow(label: l10n.batteryCycles, value: l10n.cycleCountValue(cycles))
                 }
-                if let watts = bat.powerWatts {
-                    KeyValueRow(label: l10n.batteryPower, value: String(format: "%+.1f W", watts))
+                if let inputW = bat.inputPowerWatts {
+                    KeyValueRow(
+                        label: l10n.batteryInputPower,
+                        value: String(format: "%.1f W", inputW),
+                        valueColor: inputW > 0.5 ? .green : .secondary
+                    )
+                }
+                if let loadW = bat.systemLoadWatts {
+                    KeyValueRow(
+                        label: l10n.batterySystemLoad,
+                        value: String(format: "%.1f W", loadW)
+                    )
+                }
+                if let outputW = bat.outputPowerWatts {
+                    KeyValueRow(
+                        label: l10n.batteryOutputPower,
+                        value: String(format: "%.1f W", outputW),
+                        valueColor: outputW > 0.5 ? .orange : .secondary
+                    )
+                }
+                if let chargeW = bat.chargingPowerWatts, chargeW > 0.5 {
+                    KeyValueRow(
+                        label: l10n.batteryChargingPower,
+                        value: String(format: "+%.1f W", chargeW),
+                        valueColor: .green
+                    )
                 }
                 if let adapter = bat.adapterWatts {
                     KeyValueRow(label: l10n.batteryAdapter, value: "\(adapter) W")

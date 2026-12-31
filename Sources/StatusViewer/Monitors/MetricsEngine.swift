@@ -86,14 +86,14 @@ final class MetricsEngine {
         if isNeeded(.system, forceAll: forceAll) {
             system = systemMonitor.sample()
         }
+        if isNeeded(.battery, forceAll: forceAll) {
+            battery = batteryMonitor.sample()
+        }
 
         // Slightly lower cadence for slower-changing items to keep CPU overhead near zero
         if forceAll || tickCount % 2 == 0 {
             if isNeeded(.processes, forceAll: forceAll) {
                 processes = processMonitor.sample(topCount: 5)
-            }
-            if isNeeded(.battery, forceAll: forceAll) {
-                battery = batteryMonitor.sample()
             }
         }
         if forceAll || tickCount % 5 == 0 {
