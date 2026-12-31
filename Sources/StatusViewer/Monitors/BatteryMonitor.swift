@@ -92,41 +92,6 @@ final class BatteryMonitor {
             systemLoadWatts = nil
         }
 
-        // 3. Battery output (discharge) & charging power
-        // Signed battery net power: positive = charging, negative = discharging (outputting from battery)
-        let signedBatW = telemetryBatW ?? fallbackBatW
-        let outputWatts: Double?
-        let chargingWatts: Double?
-
-        if let inW = inputWatts, let loadW = systemLoadWatts {
-            let netDiff = inW - loadW // > 0 means excess input (charging), < 0 means battery supplying deficit (output)
-            if netDiff < -0.2 {
-                outputWatts = abs(netDiff)
-                chargingWatts = nil
-            } else if netDiff > 0.2 {
-                outputWatts = 0.0
-                chargingWatts = netDiff
-            } else if let sb = signedBatW, sb < -0.2 {
-                outputWatts = abs(sb)
-                chargingWatts = nil
-            } else if let sb = signedBatW, sb > 0.2 {
-                outputWatts = 0.0
-                chargingWatts = sb
-            } else {
-                outputWatts = 0.0
-                chargingWatts = nil
-            }
-        } else if let sb = signedBatW {
-            outputWatts = sb < 0 ? abs(sb) : 0.0
-            chargingWatts = sb > 0.2 ? sb : nil
-        } else if let railW = smcPower.batteryRailWatts {
-            outputWatts = max(0, railW)
-            chargingWatts = nil
-        } else {
-            outputWatts = nil
-            chargingWatts = nil
-        }
-
         var adapterWatts: Int?
         if let adapter = props["AdapterDetails"] as? [String: Any],
            let watts = (adapter["Watts"] as? NSNumber)?.intValue, watts > 0 {
@@ -145,8 +110,6 @@ final class BatteryMonitor {
             temperatureCelsius: tempC,
             inputPowerWatts: inputWatts,
             systemLoadWatts: systemLoadWatts,
-            outputPowerWatts: outputWatts,
-            chargingPowerWatts: chargingWatts,
             adapterWatts: adapterWatts
         )
     }

@@ -521,16 +521,6 @@ struct L10n: Sendable {
           es: "Consumo del sistema", fr: "Consommation", de: "Leistungsaufnahme", pt: "Consumo do sistema", it: "Consumo di sistema")
     }
 
-    var batteryOutputPower: String {
-        t(ja: "出力電力", en: "Output Power", zhHans: "输出功率", zhHant: "輸出功率", ko: "출력 전력",
-          es: "Potencia de salida", fr: "Puissance de sortie", de: "Ausgangsleistung", pt: "Potência de saída", it: "Potenza in uscita")
-    }
-
-    var batteryChargingPower: String {
-        t(ja: "充電電力", en: "Charging Power", zhHans: "充电功率", zhHant: "充電功率", ko: "충전 전력",
-          es: "Potencia de carga", fr: "Puissance de charge", de: "Ladeleistung", pt: "Potência de carga", it: "Potenza di carica")
-    }
-
     var batteryAdapter: String {
         t(ja: "AC アダプタ", en: "AC Adapter", zhHans: "电源适配器", zhHant: "電源轉接器", ko: "전원 어댑터",
           es: "Adaptador CA", fr: "Adaptateur secteur", de: "Netzadapter", pt: "Adaptador CA", it: "Alimentatore")

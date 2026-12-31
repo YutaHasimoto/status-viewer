@@ -300,7 +300,12 @@ struct DashboardView: View {
 
     private var batteryCard: some View {
         let bat = engine.battery
-        let isDrainingOnAC = bat.isPluggedIn && (bat.outputPowerWatts ?? 0) > 1.0
+        let isDrainingOnAC: Bool = {
+            guard bat.isPluggedIn, let inW = bat.inputPowerWatts, let loadW = bat.systemLoadWatts else {
+                return false
+            }
+            return (loadW - inW) > 1.0
+        }()
         let header: String = {
             guard bat.isPresent else { return l10n.acPower }
             let state: String
@@ -350,20 +355,6 @@ struct DashboardView: View {
                     KeyValueRow(
                         label: l10n.batterySystemLoad,
                         value: String(format: "%.1f W", loadW)
-                    )
-                }
-                if let outputW = bat.outputPowerWatts {
-                    KeyValueRow(
-                        label: l10n.batteryOutputPower,
-                        value: String(format: "%.1f W", outputW),
-                        valueColor: outputW > 0.5 ? .orange : .secondary
-                    )
-                }
-                if let chargeW = bat.chargingPowerWatts, chargeW > 0.5 {
-                    KeyValueRow(
-                        label: l10n.batteryChargingPower,
-                        value: String(format: "+%.1f W", chargeW),
-                        valueColor: .green
                     )
                 }
                 if let adapter = bat.adapterWatts {
