@@ -357,6 +357,24 @@ struct DashboardView: View {
                         value: String(format: "%.1f W", loadW)
                     )
                 }
+                if let inputW = bat.inputPowerWatts, let loadW = bat.systemLoadWatts {
+                    let balance = inputW - loadW
+                    let formatted: String = {
+                        if balance >= 0.05 { return String(format: "+%.1f W", balance) }
+                        if balance <= -0.05 { return String(format: "%.1f W", balance) }
+                        return "0.0 W"
+                    }()
+                    let color: Color = {
+                        if balance >= 0.05 { return .green }
+                        if balance <= -0.05 { return .orange }
+                        return .secondary
+                    }()
+                    KeyValueRow(
+                        label: l10n.batteryPowerBalance,
+                        value: formatted,
+                        valueColor: color
+                    )
+                }
                 if let adapter = bat.adapterWatts {
                     KeyValueRow(label: l10n.batteryAdapter, value: "\(adapter) W")
                 }

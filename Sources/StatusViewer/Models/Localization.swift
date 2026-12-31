@@ -521,6 +521,11 @@ struct L10n: Sendable {
           es: "Consumo del sistema", fr: "Consommation", de: "Leistungsaufnahme", pt: "Consumo do sistema", it: "Consumo di sistema")
     }
 
+    var batteryPowerBalance: String {
+        t(ja: "電力収支", en: "Power Balance", zhHans: "电力收支", zhHant: "電力收支", ko: "전력 수지",
+          es: "Balance energético", fr: "Bilan énergétique", de: "Leistungsbilanz", pt: "Balanço energético", it: "Bilancio energetico")
+    }
+
     var batteryAdapter: String {
         t(ja: "AC アダプタ", en: "AC Adapter", zhHans: "电源适配器", zhHant: "電源轉接器", ko: "전원 어댑터",
           es: "Adaptador CA", fr: "Adaptateur secteur", de: "Netzadapter", pt: "Adaptador CA", it: "Alimentatore")
